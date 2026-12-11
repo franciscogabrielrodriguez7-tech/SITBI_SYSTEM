@@ -1,0 +1,46 @@
+# Despliegue de producción completo (servidor propio / VPS / nube con Docker).
+# Uso: docker compose -f docker-compose.prod.yml up -d --build
+services:
+  sitbi-mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-admin}
+      MYSQL_DATABASE: sitbi_db
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    volumes:
+      - sitbi_mysqldata_prod:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD || mysqladmin ping -h localhost -padmin"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  sitbi-api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      sitbi-mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD:-admin}@sitbi-mysql:3306/sitbi_db
+      JWT_SECRET: ${JWT_SECRET:-sitbi-secreto-sena-reto-d}
+      JWT_EXPIRES: 8h
+      PORT: 3000
+    ports:
+      - "8000:3000"
+
+  sitbi-web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      - sitbi-api
+    ports:
+      - "5000:80"
+
+volumes:
+  sitbi_mysqldata_prod:

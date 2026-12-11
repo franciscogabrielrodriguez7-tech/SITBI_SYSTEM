@@ -1,0 +1,23 @@
+# Base de datos de desarrollo SITBI (MySQL 8.0+, InnoDB / utf8mb4_unicode_ci)
+services:
+  sitbi-mysql:
+    image: mysql:8.0
+    container_name: sitbi-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+      MYSQL_DATABASE: sitbi_db
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - sitbi_mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-padmin"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  sitbi_mysqldata:

@@ -1,0 +1,215 @@
+// Esquema SITBI — Reto D SENA (MySQL 8.0+ / InnoDB / utf8mb4)
+// Espejo tipado del DDL oficial: backend/prisma/sql/sitbi_mysql.sql
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Rol {
+  id_rol      Int     @id @default(autoincrement())
+  nombre      String  @unique @db.VarChar(80)
+  descripcion String? @db.VarChar(255)
+  usuarios    Usuario[]
+
+  @@map("rol")
+}
+
+model Coordinacion {
+  id_coordinacion Int       @id @default(autoincrement())
+  nombre          String    @unique @db.VarChar(150)
+  descripcion     String?   @db.VarChar(255)
+  fichas          Ficha[]
+
+  @@map("coordinacion")
+}
+
+model ProgramaFormacion {
+  id_programa_formacion Int          @id @default(autoincrement())
+  codigo_programa       String       @unique @db.VarChar(30)
+  nombre                String       @db.VarChar(200)
+  estado                String      @default("Activo") @db.VarChar(30)
+  fichas                Ficha[]
+
+  @@map("programa_formacion")
+}
+
+model NivelFormacion {
+  id_nivel_formacion Int     @id @default(autoincrement())
+  nombre             String  @unique @db.VarChar(100)
+  descripcion        String? @db.VarChar(255)
+  fichas             Ficha[]
+
+  @@map("nivel_formacion")
+}
+
+model CentroFormacion {
+  id_centro_formacion Int     @id @default(autoincrement())
+  codigo_centro        String  @unique @db.VarChar(30)
+  nombre               String @db.VarChar(200)
+  ubicacion            String? @db.VarChar(200)
+  fichas               Ficha[]
+
+  @@map("centro_formacion")
+}
+
+model Dimension {
+  id_dimension Int         @id @default(autoincrement())
+  nombre       String      @unique @db.VarChar(120)
+  descripcion  String?     @db.VarChar(255)
+  actividades  Actividad[]
+
+  @@map("dimension")
+}
+
+model TipoActividad {
+  id_tipo_actividad Int         @id @default(autoincrement())
+  nombre            String      @unique @db.VarChar(120)
+  descripcion       String?     @db.VarChar(255)
+  actividades       Actividad[]
+
+  @@map("tipo_actividad")
+}
+
+model TipoDocumento {
+  id_tipo_documento Int         @id @default(autoincrement())
+  codigo            String      @unique @db.VarChar(10)
+  nombre            String      @db.VarChar(80)
+  aprendices        Aprendiz[]
+
+  @@map("tipo_documento")
+}
+
+model Genero {
+  id_genero  Int        @id @default(autoincrement())
+  nombre     String     @unique @db.VarChar(50)
+  aprendices Aprendiz[]
+
+  @@map("genero")
+}
+
+model Usuario {
+  id_usuario         Int      @id @default(autoincrement())
+  id_rol             Int
+  nombre             String   @db.VarChar(100)
+  apellido           String   @db.VarChar(100)
+  correo_electronico String   @unique @db.VarChar(150)
+  contrasena_hash    String   @db.VarChar(255)
+  estado             String   @default("Activo") @db.VarChar(30)
+  rol                Rol      @relation(fields: [id_rol], references: [id_rol])
+  actividades        Actividad[]
+  informes           Informe[]
+  historiales        Historial[]
+
+  @@map("usuario")
+}
+
+model Ficha {
+  id_ficha            Int              @id @default(autoincrement())
+  id_coordinacion     Int
+  id_programa_formacion Int
+  id_nivel_formacion  Int
+  id_centro_formacion Int
+  numero_ficha        String           @unique @db.VarChar(20)
+  modalidad_formacion String           @db.VarChar(40)
+  jornada_formacion   String           @db.VarChar(40)
+  estado              String           @default("Activa") @db.VarChar(30)
+  coordinacion        Coordinacion     @relation(fields: [id_coordinacion], references: [id_coordinacion])
+  programa            ProgramaFormacion @relation(fields: [id_programa_formacion], references: [id_programa_formacion])
+  nivelFormacion      NivelFormacion   @relation(fields: [id_nivel_formacion], references: [id_nivel_formacion])
+  centroFormacion     CentroFormacion  @relation(fields: [id_centro_formacion], references: [id_centro_formacion])
+  aprendices          Aprendiz[]
+
+  @@map("ficha")
+}
+
+model Historial {
+  id_historial         Int      @id @default(autoincrement())
+  id_usuario           Int
+  entidad_afectada     String   @db.VarChar(80)
+  id_registro_afectado Int
+  accion               String   @db.VarChar(50)
+  descripcion          String?   @db.VarChar(255)
+  fecha_evento         DateTime @default(now()) @db.DateTime(3)
+  valores_anteriores   String?   @db.Text
+  valores_nuevos       String?   @db.Text
+  usuario              Usuario  @relation(fields: [id_usuario], references: [id_usuario])
+
+  @@index([entidad_afectada, id_registro_afectado])
+  @@map("historial")
+}
+
+model Actividad {
+  id_actividad     Int            @id @default(autoincrement())
+  id_usuario       Int
+  id_dimension     Int
+  id_tipo_actividad Int
+  nombre           String         @db.VarChar(200)
+  fecha_actividad  DateTime       @db.Date
+  lugar            String         @db.VarChar(200)
+  descripcion      String?        @db.Text
+  objetivo         String         @db.Text
+  estado           String         @default("Activa") @db.VarChar(30)
+  usuario          Usuario        @relation(fields: [id_usuario], references: [id_usuario])
+  dimension        Dimension      @relation(fields: [id_dimension], references: [id_dimension])
+  tipoActividad    TipoActividad  @relation(fields: [id_tipo_actividad], references: [id_tipo_actividad])
+  asistencias      AsistenciaActividad[]
+
+  @@index([fecha_actividad])
+  @@index([estado])
+  @@map("actividad")
+}
+
+model Aprendiz {
+  id_aprendiz        Int           @id @default(autoincrement())
+  id_ficha           Int
+  id_tipo_documento  Int
+  id_genero         Int
+  numero_documento  String        @db.VarChar(30)
+  nombre             String        @db.VarChar(150)
+  correo_electronico String?       @db.VarChar(150)
+  telefono           String?       @db.VarChar(30)
+  estado             String        @default("Activo") @db.VarChar(30)
+  ficha              Ficha        @relation(fields: [id_ficha], references: [id_ficha])
+  tipoDocumento      TipoDocumento @relation(fields: [id_tipo_documento], references: [id_tipo_documento])
+  genero             Genero        @relation(fields: [id_genero], references: [id_genero])
+  asistencias        AsistenciaActividad[]
+
+  @@unique([id_tipo_documento, numero_documento], map: "uq_aprendiz_documento")
+  @@index([numero_documento])
+  @@map("aprendiz")
+}
+
+model AsistenciaActividad {
+  id_asistencia     Int       @id @default(autoincrement())
+  id_actividad      Int
+  id_aprendiz       Int
+  fecha_registro    DateTime  @default(now()) @db.DateTime(3)
+  estado_asistencia String    @default("Asistió") @db.VarChar(30)
+  actividad         Actividad @relation(fields: [id_actividad], references: [id_actividad], onDelete: Cascade)
+  aprendiz          Aprendiz  @relation(fields: [id_aprendiz], references: [id_aprendiz])
+
+  @@unique([id_actividad, id_aprendiz], map: "uq_asistencia_actividad_aprendiz")
+  @@map("asistencia_actividad")
+}
+
+model Informe {
+  id_informe        Int      @id @default(autoincrement())
+  fecha_generacion  DateTime @default(now()) @db.DateTime(3)
+  formato           String   @db.VarChar(10)
+  total_actividades Int
+  total_aprendices  Int
+  total_fichas      Int
+  ruta_archivo      String?  @db.VarChar(255)
+  anio              Int
+  numero            Int
+  id_usuario        Int
+  usuario           Usuario  @relation(fields: [id_usuario], references: [id_usuario])
+
+  @@index([anio, numero])
+  @@map("informe")
+}

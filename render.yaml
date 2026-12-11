@@ -1,0 +1,34 @@
+# Blueprint de Render: API Docker + sitio estático del frontend.
+# La base de datos es MySQL 8 externo (por ejemplo PlanetScale, Aiven o Clever Cloud):
+# conecta el repositorio GitHub en Render y define DATABASE_URL con la cadena del proveedor.
+services:
+  - type: web
+    name: sitbi-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES
+        value: 8h
+      - key: PORT
+        value: 3000
+
+  - type: web
+    name: sitbi-web
+    env: static
+    buildCommand: npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build
+    staticPublishPath: ./frontend/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # La SPA se sirve en el mismo dominio y llama al API público de Render.
+      - key: VITE_API_URL
+        sync: false
